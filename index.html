@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Direct Assets — Recovery Operations</title>
+<meta name="description" content="Surplus and estate recovery operating console: pipeline, state rules, playbook, panel, compliance." />
+<link rel="stylesheet" href="assets/styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23c8752c'/><path d='M9 22V10h6a6 6 0 0 1 0 12H9zm4-3h2a3 3 0 0 0 0-6h-2v6z' fill='%23141414'/></svg>" />
+</head>
+<body>
+<div class="shell">
+  <aside class="rail" id="rail">
+    <div class="brand">
+      <div class="mark">DA</div>
+      <div>
+        <div class="brand-name">Direct Assets</div>
+        <div class="brand-sub">Recovery ops</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#overview" data-route="overview"><span>Overview</span><em>01</em></a>
+      <a href="#pipeline" data-route="pipeline"><span>Pipeline</span><em id="nav-count">25</em></a>
+      <a href="#opportunities" data-route="opportunities"><span>Opportunities</span><em>17</em></a>
+      <a href="#states" data-route="states"><span>State rules</span><em>4</em></a>
+      <a href="#playbook" data-route="playbook"><span>Playbook</span><em>0</em></a>
+      <a href="#docs" data-route="docs"><span>Documents</span><em>8</em></a>
+      <a href="#panel" data-route="panel"><span>Panel</span><em id="nav-panel">0/8</em></a>
+      <a href="#compliance" data-route="compliance"><span>Compliance</span><em>!</em></a>
+    </nav>
+    <div class="rail-foot">
+      <div class="entity">
+        <span class="dot"></span>
+        <div>
+          <strong>Direct Assets LLC</strong>
+          <small>Wyoming · 2026</small>
+        </div>
+      </div>
+      <button class="ghost" id="themeBtn" type="button">Light mode</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <button class="hamburger" id="menuBtn" type="button" aria-label="Menu">☰</button>
+      <div class="crumb" id="crumb">Overview</div>
+      <div class="top-right">
+        <span class="live"><span class="pulse"></span>Local build</span>
+        <span class="updated" id="updated">—</span>
+      </div>
+    </header>
+
+    <section class="view" id="view"></section>
+
+    <footer class="foot">
+      <span>Direct Assets LLC · internal operating console</span>
+      <span>Research summary, not legal advice</span>
+    </footer>
+  </main>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <h2 id="modalTitle">Add prospect</h2>
+      <button class="ghost" id="modalClose" type="button">Close</button>
+    </div>
+    <form id="addForm" class="form">
+      <label>State
+        <select name="state" required>
+          <option>OH</option><option>PA</option><option>MI</option><option>NY</option>
+        </select>
+      </label>
+      <label>County
+        <input name="county" required placeholder="Cuyahoga" />
+      </label>
+      <label>Case / docket
+        <input name="caseNo" required placeholder="CV21948544" />
+      </label>
+      <label>Claimant
+        <input name="claimant" required placeholder="Last, First" />
+      </label>
+      <label>Surplus (USD)
+        <input name="amount" type="number" min="0" step="1" required placeholder="120000" />
+      </label>
+      <label>Note
+        <input name="note" placeholder="Estate · lien check pending" />
+      </label>
+      <div class="form-actions">
+        <button class="primary" type="submit">Add to pipeline</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script src="assets/data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

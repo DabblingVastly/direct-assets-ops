@@ -1,0 +1,400 @@
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const money = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
+  const KEY = "da_console_v1";
+
+  const store = {
+    data: { prospects: structuredClone(window.DA.prospects), panelNames: {}, checks: {}, log: structuredClone(window.DA.log) },
+    load() {
+      try {
+        const raw = localStorage.getItem(KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p.prospects) this.data.prospects = p.prospects;
+          if (p.panelNames) this.data.panelNames = p.panelNames;
+          if (p.checks) this.data.checks = p.checks;
+          if (p.log) this.data.log = p.log;
+        }
+      } catch {}
+    },
+    save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch {} },
+  };
+  store.load();
+
+  const route = () => (location.hash.replace("#", "") || "overview");
+  const titles = { overview: "Overview", pipeline: "Pipeline", opportunities: "Opportunities", states: "State rules", playbook: "Playbook", docs: "Documents", panel: "Attorney panel", compliance: "Compliance" };
+
+  const live = () => store.data.prospects.filter((p) => !["Dead", "Hold", "Paid"].includes(p.status));
+  const total = () => store.data.prospects.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const openValue = () => live().reduce((s, p) => s + Number(p.amount || 0), 0);
+  const feeAt = (pct = 0.32) => openValue() * pct;
+
+  function kpi(v, label, accent) {
+    return `<div class="kpi ${accent ? "accent" : ""}"><b>${v}</b><span>${label}</span></div>`;
+  }
+
+  function nextActions() {
+    const rows = [
+      ["Verify Direct Assets LLC on WyoBiz; pull the good-standing certificate", "Entity", "G1"],
+      ["File the EIN application; save the CP-575", "Entity", "G3"],
+      ["Send PA and OH outreach to three attorneys each", "Panel", "G2"],
+      ["Clerk-verify the five largest records before any mail", "Pipeline", "G1"],
+      ["Confirm Allegheny escheat flags on every PA record", "Compliance", "G1"],
+    ];
+    return `<div class="list">${rows.map(([t, tag, gate]) => `
+      <div class="list-item"><div><h4>${esc(t)}</h4><p>${tag}</p></div><span class="pill hot">${gate}</span></div>`).join("")}</div>`;
+  }
+
+  function countyBars() {
+    const by = {};
+    live().forEach((p) => { const k = p.county + ", " + p.state; by[k] = (by[k] || 0) + Number(p.amount || 0); });
+    const rows = Object.entries(by).sort((a, b) => b[1] - a[1]);
+    const max = rows[0]?.[1] || 1;
+    return `<div class="bar">${rows.map(([k, v]) => `
+      <div class="bar-row">
+        <span class="muted">${esc(k)}</span>
+        <span class="bar-track"><span class="bar-fill" style="width:${(v / max) * 100}%"></span></span>
+        <span class="num">${money(v)}</span>
+      </div>`).join("")}</div>`;
+  }
+
+  function tierCount(t) { return window.DA.opportunities.filter((o) => o.tier === t).length; }
+
+  const views = {
+    overview() {
+      const byStatus = {};
+      store.data.prospects.forEach((p) => { byStatus[p.status] = (byStatus[p.status] || 0) + 1; });
+      return `
+        <div class="stack">
+          <div class="spread">
+            <div>
+              <h1>Recovery operations</h1>
+              <p class="lede" style="margin-top:8px">Surplus and estate recovery across three launch states. 25 live records verified against county lists; client funds held in counsel IOLTA. Bank is a parallel track, not a gate.</p>
+            </div>
+            <span class="pill hot">Phase 0 · Gate 1</span>
+          </div>
+
+          <div class="kpis">
+            ${kpi(live().length, "Open records")}
+            ${kpi(money(openValue()), "Pipeline face value", true)}
+            ${kpi(money(feeAt()), "Fee at 32%", true)}
+            ${kpi("3", "Counties verified")}
+          </div>
+
+          <div class="row" style="gap:8px">
+            ${Object.entries(byStatus).map(([s, n]) => `<span class="pill ${s === "New" ? "b" : ""}">${esc(s)} ${n}</span>`).join("")}
+          </div>
+
+          <div class="section-head"><h2>Pipeline by county</h2><span class="tiny">Face value, not net of liens</span></div>
+          ${countyBars()}
+
+          <div class="section-head"><h2>Next actions</h2><span class="tiny">Ordered by gate</span></div>
+          ${nextActions()}
+
+          <div class="spread" style="align-items:flex-start">
+            <div style="flex:1">
+              <div class="section-head"><h2>Lane summary</h2></div>
+              <div class="row" style="margin-top:12px">
+                <span class="pill a">A · build ${tierCount("A")}</span>
+                <span class="pill b">B · attach ${tierCount("B")}</span>
+                <span class="pill c">C · filler ${tierCount("C")}</span>
+                <span class="pill no">dead end ${tierCount("NO")}</span>
+              </div>
+              <p class="note" style="margin-top:14px">The biggest pool is the worst business. Unclaimed property is $70B at a 5–15% cap with a 24-month bar. Foreclosure surplus is $2B at 30–40% and no cap.</p>
+            </div>
+            <div style="flex:1;min-width:260px">
+              <div class="section-head"><h2>Update log</h2></div>
+              <div class="list" style="margin-top:12px">
+                ${store.data.log.slice(-4).reverse().map((l) => `<div class="list-item"><div><h4>${esc(l.text)}</h4><p>${esc(l.date)}</p></div></div>`).join("")}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    },
+
+    pipeline() {
+      return `
+        <div class="stack">
+          <div class="spread">
+            <div><h1>Pipeline</h1><p class="lede" style="margin-top:6px">Live records pulled from county lists. Status persists in this browser.</p></div>
+            <button class="primary" id="addBtn" type="button">Add prospect</button>
+          </div>
+          <div class="filters">
+            <input id="q" placeholder="Search name, case, county" />
+            <select id="fState"><option value="">All states</option>${[...new Set(store.data.prospects.map((p) => p.state))].map((s) => `<option>${s}</option>`).join("")}</select>
+            <select id="fStatus"><option value="">All statuses</option>${window.DA.statuses.map((s) => `<option>${s}</option>`).join("")}</select>
+            <button class="mini" id="exportBtn" type="button">Export JSON</button>
+            <span class="tiny" id="countLine"></span>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>#</th><th>Claimant</th><th>County</th><th>Case</th><th>Surplus</th><th>Status</th><th>Note</th><th></th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table></div>
+          <p class="warn-note">Every amount needs a clerk confirmation before it is quoted. A 2023 record may already be paid.</p>
+        </div>`;
+    },
+
+    opportunities() {
+      return `
+        <div class="stack">
+          <div><h1>Opportunity map</h1><p class="lede" style="margin-top:6px">Seventeen programmes screened on public record, statutory right, disconnected owner, fee room and legal permission. Green is buildable; red is a feature.</p></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th>Tier</th><th>Lane</th><th>Who holds it</th><th>How it is found</th><th>Fee room</th><th>Main drag</th><th>Call</th></tr></thead>
+            <tbody>${window.DA.opportunities.map((o) => `
+              <tr>
+                <td><span class="pill ${o.tier === "A" ? "a" : o.tier === "B" ? "b" : o.tier === "C" ? "c" : "no"}">${esc(o.tier)}</span></td>
+                <td><strong>${esc(o.lane)}</strong></td>
+                <td class="muted">${esc(o.holder)}</td>
+                <td class="muted">${esc(o.found)}</td>
+                <td>${esc(o.fee)}</td>
+                <td class="muted">${esc(o.drag)}</td>
+                <td class="dim">${esc(o.call)}</td>
+              </tr>`).join("")}</tbody>
+          </table></div>
+        </div>`;
+    },
+
+    states() {
+      return `
+        <div class="stack">
+          <div><h1>State rules</h1><p class="lede" style="margin-top:6px">The statute chooses the model. Contingency only, in all four states. Caps and assignment bans are read from text, not blogs.</p></div>
+          ${window.DA.states.map((s) => `
+            <div class="card pad">
+              <div class="spread">
+                <div class="row"><h2>${esc(s.name)}</h2><span class="pill ${s.tone}">${esc(s.status)}</span></div>
+                <span class="mono tiny">${esc(s.statute)}</span>
+              </div>
+              <div class="kpis" style="margin-top:14px;grid-template-columns:repeat(3,1fr)">
+                <div class="kpi"><span>Fee cap</span><b style="font-size:15px">${esc(s.cap)}</b></div>
+                <div class="kpi"><span>Assignment</span><b style="font-size:15px">${esc(s.assignment)}</b></div>
+                <div class="kpi"><span>UPL posture</span><b style="font-size:15px">${esc(s.upl)}</b></div>
+              </div>
+              <p style="margin-top:14px">${esc(s.rule)}</p>
+              <p class="tiny" style="margin-top:8px"><strong>Window.</strong> ${esc(s.window)}</p>
+              <p class="tiny" style="margin-top:4px"><strong>Sequence.</strong> ${esc(s.counties)}</p>
+              <p class="warn-note" style="margin-top:10px">${esc(s.watch)}</p>
+            </div>`).join("")}
+        </div>`;
+    },
+
+    playbook() {
+      return `
+        <div class="stack">
+          <div><h1>Playbook</h1><p class="lede" style="margin-top:6px">Four gates, three phases, and the economics that decide whether a state stays.</p></div>
+          <div class="gates">${window.DA.gates.map((g) => `<div class="gate"><b>${esc(g.code)}</b><p><strong style="color:var(--text)">${esc(g.title)}</strong><br>${esc(g.body)}</p></div>`).join("")}</div>
+          <div class="section-head"><h2>Phases</h2></div>
+          <div class="phases">${window.DA.phases.map((p) => `<div class="phase"><b>${esc(p.name)}</b><ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}</div>
+          <div class="section-head"><h2>Unit economics</h2><span class="tiny">Before labour, counsel and rejections</span></div>
+          <div class="list">${window.DA.economics.map((e) => `<div class="list-item"><div><h4>${esc(e.label)}</h4></div><span class="num">${esc(e.value)}</span></div>`).join("")}</div>
+          <p class="warn-note">Kill rules: two counsel per state unsigned by day 14 drops the state. Source QA over 5% holds mail. Contact rate under 5% rewrites the letter before wave two.</p>
+        </div>`;
+    },
+
+    docs() {
+      return `
+        <div class="stack">
+          <div><h1>Documents</h1><p class="lede" style="margin-top:6px">The phase pack. Opens in place; originals live in the project folder.</p></div>
+          <div class="card pad">
+            ${window.DA.docs.map((d) => `<a class="doc-link" href="docs/${encodeURIComponent(d.file)}" data-doc="${esc(d.file)}"><span>${esc(d.name)}</span><span class="dim">open</span></a>`).join("")}
+          </div>
+          <div class="card pad" id="docView" hidden>
+            <div class="spread" style="margin-bottom:10px"><h3 id="docTitle"></h3><button class="mini" id="docClose" type="button">Close</button></div>
+            <pre id="docBody" style="white-space:pre-wrap;font:13px/1.6 var(--mono);color:var(--muted);margin:0"></pre>
+          </div>
+        </div>`;
+    },
+
+    panel() {
+      const filled = Object.values(store.data.panelNames).filter(Boolean).length;
+      return `
+        <div class="stack">
+          <div class="spread">
+            <div><h1>Attorney panel</h1><p class="lede" style="margin-top:6px">Two per state, flat fee per motion. ${filled} of ${window.DA.panel.length} filled.</p></div>
+            <span class="pill ${filled ? "a" : "b"}">Gateway G2</span>
+          </div>
+          <div class="gates" style="grid-template-columns:repeat(2,1fr)">
+            ${window.DA.panel.map((s, i) => {
+              const key = `${s.state}-${s.county}`;
+              const name = store.data.panelNames[key] || "";
+              return `<div class="slot ${name ? "filled" : ""}">
+                <b>${esc(s.state)} · ${esc(s.county)}</b>
+                <small>${name ? esc(name) : "Unassigned"}</small>
+                <input data-panel="${esc(key)}" value="${esc(name)}" placeholder="Attorney name / firm" style="margin-top:8px;width:100%;background:var(--panel-2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:12.5px" />
+              </div>`;
+            }).join("")}
+          </div>
+          <div class="card pad">
+            <h3>Rate card</h3>
+            <p class="tiny" style="margin-top:8px">Standard motion, complete: $650. Additional appearance: $250. Inside seven days of a deadline: +50%. Flat, not hourly, on standard work. 48-hour draft SLA, 24-hour conflicts clearance, certificate of insurance before first file.</p>
+          </div>
+          <div class="card pad">
+            <h3>Pitch rule</h3>
+            <p class="tiny" style="margin-top:8px">One ask: fifteen minutes. No deck. No "partnership." Never claim volume the list cannot support. Objection answers live in document 09.</p>
+          </div>
+        </div>`;
+    },
+
+    compliance() {
+      return `
+        <div class="stack">
+          <div><h1>Compliance</h1><p class="lede" style="margin-top:6px">Checkboxes persist locally. Green does not mean audited.</p></div>
+          ${window.DA.compliance.map((g, gi) => `
+            <div class="card pad">
+              <div class="spread"><h3>${esc(g.group)}</h3><span class="tiny">${g.items.length} controls</span></div>
+              <div style="margin-top:10px">
+                ${g.items.map((it, ii) => {
+                  const key = `${gi}-${ii}`;
+                  const on = store.data.checks[key];
+                  return `<label class="check"><input type="checkbox" data-check="${key}" ${on ? "checked" : ""}><span><strong>${esc(it)}</strong></span></label>`;
+                }).join("")}
+              </div>
+            </div>`).join("")}
+          <div class="card pad">
+            <h3>Source health</h3>
+            <div style="margin-top:10px">
+              ${window.DA.sources.map((s) => `<div class="doc-link"><span>${esc(s.county)} · ${esc(s.office)}</span><span class="pill ${s.verified ? "a" : "b"}">${s.verified ? "verified" : "confirm"}</span></div>`).join("")}
+            </div>
+          </div>
+        </div>`;
+    },
+  };
+
+  function render() {
+    const r = route();
+    const view = views[r] ? r : "overview";
+    $("#view").innerHTML = views[view]();
+    $("#crumb").textContent = titles[view];
+    $$("#nav a").forEach((a) => a.classList.toggle("on", a.dataset.route === view));
+    $("#nav-count").textContent = live().length;
+    const filled = Object.values(store.data.panelNames).filter(Boolean).length;
+    $("#nav-panel").textContent = `${filled}/${window.DA.panel.length}`;
+    $("#updated").textContent = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+    if (view === "pipeline") wirePipeline();
+    if (view === "docs") wireDocs();
+    if (view === "panel") wirePanel();
+    if (view === "compliance") wireChecks();
+    window.scrollTo(0, 0);
+    localStorage.setItem("da_route", view);
+  }
+
+  function filtered() {
+    const q = ($("#q")?.value || "").toLowerCase();
+    const st = $("#fState")?.value || "";
+    const s = $("#fStatus")?.value || "";
+    return store.data.prospects.filter((p) => {
+      const hay = `${p.claimant} ${p.caseNo} ${p.county} ${p.note}`.toLowerCase();
+      return (!q || hay.includes(q)) && (!st || p.state === st) && (!s || p.status === s);
+    });
+  }
+
+  function statusClass(s) { return s === "Qualified" || s === "Filed" || s === "Paid" ? "a" : s === "Verifying" || s === "Docs out" ? "b" : s === "Dead" ? "no" : "c"; }
+
+  function drawRows() {
+    const list = filtered();
+    $("#rows").innerHTML = list.map((p, i) => `
+      <tr>
+        <td class="dim num">${i + 1}</td>
+        <td><strong>${esc(p.claimant)}</strong><div class="tiny">${esc(p.source || "")}</div></td>
+        <td class="muted">${esc(p.county)}, ${esc(p.state)}</td>
+        <td class="mono tiny">${esc(p.caseNo)}</td>
+        <td class="num">${money(p.amount)}</td>
+        <td><select class="status" data-id="${p.id}">${window.DA.statuses.map((s) => `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+        <td class="tiny muted">${esc(p.note || "—")}</td>
+        <td><button class="mini danger" data-del="${p.id}" type="button">×</button></td>
+      </tr>`).join("") || `<tr><td colspan="8" class="muted" style="padding:20px">No records match.</td></tr>`;
+    $("#countLine").textContent = `${list.length} shown · ${money(list.reduce((s, p) => s + Number(p.amount || 0), 0))} face`;
+    $$("#rows select[data-id]").forEach((sel) => sel.addEventListener("change", (e) => {
+      const p = store.data.prospects.find((x) => x.id === e.target.dataset.id);
+      if (p) { p.status = e.target.value; store.save(); drawRows(); $("#nav-count").textContent = live().length; }
+    }));
+    $$("#rows button[data-del]").forEach((b) => b.addEventListener("click", () => {
+      store.data.prospects = store.data.prospects.filter((p) => p.id !== b.dataset.del);
+      store.save(); drawRows();
+    }));
+  }
+
+  function wirePipeline() {
+    ["q", "fState", "fStatus"].forEach((id) => $("#" + id).addEventListener("input", drawRows));
+    $("#addBtn").addEventListener("click", () => $("#modal").hidden = false);
+    $("#exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(store.data, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "direct-assets-pipeline.json";
+      a.click();
+    });
+    drawRows();
+  }
+
+  function wireDocs() {
+    $$("[data-doc]").forEach((a) => a.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const file = a.dataset.doc;
+      const box = $("#docView");
+      box.hidden = false;
+      $("#docTitle").textContent = file;
+      $("#docBody").textContent = "loading…";
+      try {
+        const res = await fetch("docs/" + encodeURIComponent(file));
+        $("#docBody").textContent = await res.text();
+      } catch { $("#docBody").textContent = "Could not load the file. Open docs/" + file; }
+      box.scrollIntoView({ behavior: "smooth", block: "start" });
+    }));
+    $("#docClose")?.addEventListener("click", () => ($("#docView").hidden = true));
+  }
+
+  function wirePanel() {
+    $$("input[data-panel]").forEach((inp) => inp.addEventListener("change", () => {
+      store.data.panelNames[inp.dataset.panel] = inp.value.trim();
+      store.save();
+      $("#nav-panel").textContent = `${Object.values(store.data.panelNames).filter(Boolean).length}/${window.DA.panel.length}`;
+    }));
+  }
+
+  function wireChecks() {
+    $$("input[data-check]").forEach((c) => c.addEventListener("change", () => {
+      store.data.checks[c.dataset.check] = c.checked;
+      store.save();
+    }));
+  }
+
+  $("#addForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    store.data.prospects.unshift({
+      id: "x" + Date.now(),
+      state: f.get("state"), county: f.get("county"), caseNo: f.get("caseNo"),
+      claimant: f.get("claimant"), amount: Number(f.get("amount")), note: f.get("note"),
+      status: "New", source: "Manual",
+    });
+    store.save();
+    $("#modal").hidden = true;
+    e.target.reset();
+    if (route() !== "pipeline") location.hash = "#pipeline"; else drawRows();
+  });
+
+  $("#modalClose").addEventListener("click", () => ($("#modal").hidden = true));
+  $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#modal").hidden = true; });
+
+  $("#themeBtn").addEventListener("click", () => {
+    const cur = document.documentElement.dataset.theme;
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    $("#themeBtn").textContent = next === "dark" ? "Light mode" : "Dark mode";
+    localStorage.setItem("da_theme", next);
+  });
+  const savedTheme = localStorage.getItem("da_theme");
+  if (savedTheme) { document.documentElement.dataset.theme = savedTheme; $("#themeBtn").textContent = savedTheme === "dark" ? "Light mode" : "Dark mode"; }
+
+  $("#menuBtn").addEventListener("click", () => $("#rail").classList.toggle("open"));
+  document.addEventListener("click", (e) => {
+    if (window.innerWidth < 980 && !$("#rail").contains(e.target) && e.target.id !== "menuBtn") $("#rail").classList.remove("open");
+  });
+
+  window.addEventListener("hashchange", render);
+  if (!location.hash) location.hash = "#" + (localStorage.getItem("da_route") || "overview");
+  render();
+})();
