@@ -21,6 +21,7 @@
     <nav class="nav" id="nav">
       <a href="#overview" data-route="overview"><span>Overview</span><em>01</em></a>
       <a href="#pipeline" data-route="pipeline"><span>Pipeline</span><em id="nav-count">25</em></a>
+      <a href="#verification" data-route="verification"><span>Verification</span><em id="nav-verify">0/10</em></a>
       <a href="#opportunities" data-route="opportunities"><span>Opportunities</span><em>17</em></a>
       <a href="#states" data-route="states"><span>State rules</span><em>4</em></a>
       <a href="#playbook" data-route="playbook"><span>Playbook</span><em>0</em></a>
@@ -85,6 +86,18 @@
       </label>
       <label>Note
         <input name="note" placeholder="Estate · lien check pending" />
+      </label>
+      <label>Property address
+        <input name="address" placeholder="140 Peony Ave" />
+      </label>
+      <label>City, state ZIP
+        <input name="city" placeholder="Pittsburgh, PA 15229" />
+      </label>
+      <label>Phone (Spokeo)
+        <input name="phone" placeholder="(412) 555-0134" />
+      </label>
+      <label>Email (Spokeo)
+        <input name="email" type="email" placeholder="name@example.com" />
       </label>
       <div class="form-actions">
         <button class="primary" type="submit">Add to pipeline</button>

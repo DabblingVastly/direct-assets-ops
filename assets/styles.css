@@ -182,6 +182,7 @@ select.status { background: var(--panel-2); border: 1px solid var(--line); borde
 .doc-link:hover { color: var(--accent); }
 .doc-link:last-child { border-bottom: 0; }
 
+.modal[hidden] { display: none; }
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: grid; place-items: center; padding: 20px; z-index: 50; }
 .modal-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; width: 100%; max-width: 460px; padding: 18px; }
 .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
@@ -204,3 +205,4 @@ select.status { background: var(--panel-2); border: 1px solid var(--line); borde
   .view { padding: 20px 16px 50px; }
   .bar-row { grid-template-columns: 90px 1fr 64px; }
 }
+button.mini.verified { color: var(--good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }

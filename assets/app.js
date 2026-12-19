@@ -25,7 +25,7 @@
   store.load();
 
   const route = () => (location.hash.replace("#", "") || "overview");
-  const titles = { overview: "Overview", pipeline: "Pipeline", opportunities: "Opportunities", states: "State rules", playbook: "Playbook", docs: "Documents", panel: "Attorney panel", compliance: "Compliance" };
+  const titles = { overview: "Overview", pipeline: "Pipeline", verification: "Verification", opportunities: "Opportunities", states: "State rules", playbook: "Playbook", docs: "Documents", panel: "Attorney panel", compliance: "Compliance" };
 
   const live = () => store.data.prospects.filter((p) => !["Dead", "Hold", "Paid"].includes(p.status));
   const total = () => store.data.prospects.reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -130,10 +130,39 @@
             <span class="tiny" id="countLine"></span>
           </div>
           <div class="table-wrap"><table>
-            <thead><tr><th>#</th><th>Claimant</th><th>County</th><th>Case</th><th>Surplus</th><th>Status</th><th>Note</th><th></th></tr></thead>
+            <thead><tr><th>#</th><th>Claimant</th><th>Property</th><th>Case</th><th>Surplus</th><th>Status</th><th>Verified</th><th>Note</th><th></th></tr></thead>
             <tbody id="rows"></tbody>
           </table></div>
           <p class="warn-note">Every amount needs a clerk confirmation before it is quoted. A 2023 record may already be paid.</p>
+        </div>`;
+    },
+
+    verification() {
+      const queue = store.data.prospects.filter((p) => p.status !== "Dead" && p.status !== "Hold").slice(0, 12);
+      const done = queue.filter((p) => p.verified).length;
+      return `
+        <div class="stack">
+          <div class="spread">
+            <div><h1>Verification queue</h1><p class="lede" style="margin-top:6px">Call the clerk, confirm the balance still exists, then mark it. Nothing gets mailed unverified.</p></div>
+            <span class="pill ${done === queue.length ? "a" : "b"}">${done}/${queue.length} checked</span>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th></th><th>Claimant</th><th>Property</th><th>Case</th><th>Amount</th><th>Clerk</th><th>Note</th></tr></thead>
+            <tbody>${queue.map((p) => {
+              const k = p.county + ", " + p.state;
+              const c = window.DA.clerks[k] || {};
+              return `<tr>
+                <td><button class="mini ${p.verified ? "" : "primary"}" data-verify="${p.id}" type="button">${p.verified ? "✓" : "check"}</button></td>
+                <td><strong>${esc(p.claimant)}</strong></td>
+                <td class="tiny">${esc(p.address || "—")}<div class="dim">${esc(p.city || "")}</div></td>
+                <td class="mono tiny">${esc(p.caseNo)}</td>
+                <td class="num">${money(p.amount)}</td>
+                <td class="tiny">${esc(c.phone || "—")}<div class="dim">${esc(c.office || "")}</div></td>
+                <td class="tiny muted">${esc(p.note || "—")}</td>
+              </tr>`;
+            }).join("")}</tbody>
+          </table></div>
+          <p class="warn-note">Verify the balance, the case posture and the lien position. If the money is gone, set the record to Dead; if the lien eats it, decline.</p>
         </div>`;
     },
 
@@ -271,6 +300,8 @@
     $("#nav-count").textContent = live().length;
     const filled = Object.values(store.data.panelNames).filter(Boolean).length;
     $("#nav-panel").textContent = `${filled}/${window.DA.panel.length}`;
+    const vq = store.data.prospects.filter((p) => p.status !== "Dead" && p.status !== "Hold");
+    $("#nav-verify").textContent = `${vq.filter((p) => p.verified).length}/${vq.length}`;
     $("#updated").textContent = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
     if (view === "pipeline") wirePipeline();
@@ -286,7 +317,7 @@
     const st = $("#fState")?.value || "";
     const s = $("#fStatus")?.value || "";
     return store.data.prospects.filter((p) => {
-      const hay = `${p.claimant} ${p.caseNo} ${p.county} ${p.note}`.toLowerCase();
+      const hay = `${p.claimant} ${p.caseNo} ${p.county} ${p.address || ""} ${p.city || ""} ${p.note}`.toLowerCase();
       return (!q || hay.includes(q)) && (!st || p.state === st) && (!s || p.status === s);
     });
   }
@@ -298,18 +329,23 @@
     $("#rows").innerHTML = list.map((p, i) => `
       <tr>
         <td class="dim num">${i + 1}</td>
-        <td><strong>${esc(p.claimant)}</strong><div class="tiny">${esc(p.source || "")}</div></td>
-        <td class="muted">${esc(p.county)}, ${esc(p.state)}</td>
+        <td><strong>${esc(p.claimant)}</strong><div class="tiny dim">${p.phone ? esc(p.phone) : "no phone"}</div></td>
+        <td class="tiny">${esc(p.address || "—")}<div class="dim">${esc(p.city || "")}</div></td>
         <td class="mono tiny">${esc(p.caseNo)}</td>
         <td class="num">${money(p.amount)}</td>
         <td><select class="status" data-id="${p.id}">${window.DA.statuses.map((s) => `<option ${s === p.status ? "selected" : ""}>${s}</option>`).join("")}</select></td>
+        <td><button class="mini ${p.verified ? "verified" : ""}" data-verify="${p.id}" type="button">${p.verified ? "verified" : "verify"}</button></td>
         <td class="tiny muted">${esc(p.note || "—")}</td>
         <td><button class="mini danger" data-del="${p.id}" type="button">×</button></td>
-      </tr>`).join("") || `<tr><td colspan="8" class="muted" style="padding:20px">No records match.</td></tr>`;
+      </tr>`).join("") || `<tr><td colspan="9" class="muted" style="padding:20px">No records match.</td></tr>`;
     $("#countLine").textContent = `${list.length} shown · ${money(list.reduce((s, p) => s + Number(p.amount || 0), 0))} face`;
     $$("#rows select[data-id]").forEach((sel) => sel.addEventListener("change", (e) => {
       const p = store.data.prospects.find((x) => x.id === e.target.dataset.id);
       if (p) { p.status = e.target.value; store.save(); drawRows(); $("#nav-count").textContent = live().length; }
+    }));
+    $$("[data-verify]").forEach((b) => b.addEventListener("click", () => {
+      const p = store.data.prospects.find((x) => x.id === b.dataset.verify);
+      if (p) { p.verified = !p.verified; store.save(); render(); }
     }));
     $$("#rows button[data-del]").forEach((b) => b.addEventListener("click", () => {
       store.data.prospects = store.data.prospects.filter((p) => p.id !== b.dataset.del);
@@ -369,7 +405,8 @@
       id: "x" + Date.now(),
       state: f.get("state"), county: f.get("county"), caseNo: f.get("caseNo"),
       claimant: f.get("claimant"), amount: Number(f.get("amount")), note: f.get("note"),
-      status: "New", source: "Manual",
+      address: f.get("address"), city: f.get("city"), phone: f.get("phone"), email: f.get("email"),
+      verified: false, status: "New", source: "Manual",
     });
     store.save();
     $("#modal").hidden = true;
@@ -397,5 +434,6 @@
 
   window.addEventListener("hashchange", render);
   if (!location.hash) location.hash = "#" + (localStorage.getItem("da_route") || "overview");
+  $("#modal").hidden = true;
   render();
 })();
