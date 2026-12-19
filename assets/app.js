@@ -4,9 +4,10 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const money = (n) => "$" + Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 0 });
   const KEY = "da_console_v1";
+  const clone = (o) => JSON.parse(JSON.stringify(o));
 
   const store = {
-    data: { prospects: structuredClone(window.DA.prospects), panelNames: {}, checks: {}, log: structuredClone(window.DA.log) },
+    data: { prospects: clone(window.DA.prospects), panelNames: {}, checks: {}, log: clone(window.DA.log) },
     load() {
       try {
         const raw = localStorage.getItem(KEY);
