@@ -38,14 +38,14 @@
 
   function nextActions() {
     const rows = [
-      ["Verify Direct Assets LLC on WyoBiz; pull the good-standing certificate", "Entity", "G1"],
-      ["File the EIN application; save the CP-575", "Entity", "G3"],
-      ["Send PA and OH outreach to three attorneys each", "Panel", "G2"],
-      ["Clerk-verify the five largest records before any mail", "Pipeline", "G1"],
-      ["Confirm Allegheny escheat flags on every PA record", "Compliance", "G1"],
+      ["Clerk-verify the five largest records before anything is mailed", "L2", "today"],
+      ["Pull a lien position on every record that clears the clerk", "L2", "today"],
+      ["Trace the verified set in Spokeo; write phone and email back", "L3", "this week"],
+      ["Mail the qualified set on counsel letterhead, then call in 48h", "L3", "this week"],
+      ["Add 100 new records from the three county lists", "L1", "daily"],
     ];
-    return `<div class="list">${rows.map(([t, tag, gate]) => `
-      <div class="list-item"><div><h4>${esc(t)}</h4><p>${tag}</p></div><span class="pill hot">${gate}</span></div>`).join("")}</div>`;
+    return `<div class="list">${rows.map(([t, tag, when]) => `
+      <div class="list-item"><div><h4>${esc(t)}</h4><p>${when}</p></div><span class="pill hot">${tag}</span></div>`).join("")}</div>`;
   }
 
   function countyBars() {
@@ -72,16 +72,16 @@
           <div class="spread">
             <div>
               <h1>Recovery operations</h1>
-              <p class="lede" style="margin-top:8px">Surplus and estate recovery across three launch states. 25 live records verified against county lists; client funds held in counsel IOLTA. Bank is a parallel track, not a gate.</p>
+              <p class="lede" style="margin-top:8px">Lead desk for surplus and estate recovery in three counties. Every record moves one way: sourced, verified, qualified, signed. Contact fields fill from Spokeo only after a clerk confirms the balance.</p>
             </div>
-            <span class="pill hot">Phase 0 · Gate 1</span>
+            <span class="pill hot">Lead desk · L2</span>
           </div>
 
           <div class="kpis">
             ${kpi(live().length, "Open records")}
-            ${kpi(money(openValue()), "Pipeline face value", true)}
+            ${kpi(money(openValue()), "Face value", true)}
             ${kpi(money(feeAt()), "Fee at 32%", true)}
-            ${kpi("3", "Counties verified")}
+            ${kpi(store.data.prospects.filter((p) => ["Qualified", "Docs out", "Filed"].includes(p.status)).length, "Qualified")}
           </div>
 
           <div class="row" style="gap:8px">
@@ -91,7 +91,7 @@
           <div class="section-head"><h2>Pipeline by county</h2><span class="tiny">Face value, not net of liens</span></div>
           ${countyBars()}
 
-          <div class="section-head"><h2>Next actions</h2><span class="tiny">Ordered by gate</span></div>
+          <div class="section-head"><h2>Next actions</h2><span class="tiny">Lead ladder, ordered</span></div>
           ${nextActions()}
 
           <div class="spread" style="align-items:flex-start">
@@ -162,7 +162,18 @@
               </tr>`;
             }).join("")}</tbody>
           </table></div>
-          <p class="warn-note">Verify the balance, the case posture and the lien position. If the money is gone, set the record to Dead; if the lien eats it, decline.</p>
+          <div class="card pad">
+            <h3>Qualification standard</h3>
+            <p class="tiny" style="margin-top:8px">A record is qualified only when all five are true. Four out of five is a maybe; three is a decline.</p>
+            <div style="margin-top:10px">
+              <div class="check"><span class="pill a">1</span><span><strong>Balance still on deposit</strong><small>Clerk confirms it today, not last month</small></span></div>
+              <div class="check"><span class="pill a">2</span><span><strong>Owner alive, or estate identified</strong><small>Letters of administration if deceased</small></span></div>
+              <div class="check"><span class="pill a">3</span><span><strong>Senior liens under 60%</strong><small>Lien search on file, not assumed</small></span></div>
+              <div class="check"><span class="pill a">4</span><span><strong>Deadline over 30 days</strong><small>PA exceptions is 10 days; OH transfer is ~120</small></span></div>
+              <div class="check"><span class="pill a">5</span><span><strong>Contact found</strong><small>Phone or address, traced after verification</small></span></div>
+            </div>
+          </div>
+          <p class="warn-note">If the money is gone, set Dead. If the lien eats it, decline. Never trace a record the clerk has not confirmed.</p>
         </div>`;
     },
 
@@ -212,9 +223,9 @@
     playbook() {
       return `
         <div class="stack">
-          <div><h1>Playbook</h1><p class="lede" style="margin-top:6px">Four gates, three phases, and the economics that decide whether a state stays.</p></div>
+          <div><h1>Playbook</h1><p class="lede" style="margin-top:6px">Every record climbs four rungs. Nothing reaches counsel until it is qualified.</p></div>
           <div class="gates">${window.DA.gates.map((g) => `<div class="gate"><b>${esc(g.code)}</b><p><strong style="color:var(--text)">${esc(g.title)}</strong><br>${esc(g.body)}</p></div>`).join("")}</div>
-          <div class="section-head"><h2>Phases</h2></div>
+          <div class="section-head"><h2>Four weeks</h2></div>
           <div class="phases">${window.DA.phases.map((p) => `<div class="phase"><b>${esc(p.name)}</b><ul>${p.items.map((i) => `<li>${esc(i)}</li>`).join("")}</ul></div>`).join("")}</div>
           <div class="section-head"><h2>Unit economics</h2><span class="tiny">Before labour, counsel and rejections</span></div>
           <div class="list">${window.DA.economics.map((e) => `<div class="list-item"><div><h4>${esc(e.label)}</h4></div><span class="num">${esc(e.value)}</span></div>`).join("")}</div>

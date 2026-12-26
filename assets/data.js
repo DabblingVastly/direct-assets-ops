@@ -3,7 +3,7 @@ window.DA = {
     built: "2026-12-19",
     entity: "Direct Assets LLC",
     jurisdiction: "Wyoming",
-    stage: "Phase 0 · Gate 1",
+    stage: "Lead desk",
   },
 
   clerks: {
@@ -74,16 +74,17 @@ window.DA = {
   ],
 
   gates: [
-    { code: "G1", title: "Entity, source, rule", body: "Direct Assets LLC verified active and in good standing; each county has a documented source, a verified deadline rule and a written decline rule." },
-    { code: "G2", title: "Paper", body: "Two attorneys per state signed, and the contract set approved for that state." },
-    { code: "G3", title: "Money", body: "EIN, operating account, counsel IOLTA confirmed in writing, E&O bound." },
-    { code: "G4", title: "First filings", body: "Ten motions filed; at least one accepted without correction." },
+    { code: "L1", title: "Sourced", body: "Record pulled from an official county list, with case number, claimant and amount. No aggregator-only rows." },
+    { code: "L2", title: "Verified", body: "Clerk confirms the balance still exists and the case posture. Lien position pulled and recorded." },
+    { code: "L3", title: "Qualified", body: "Owner alive or estate identified, contact found, senior liens under 60% of the surplus, deadline over 30 days." },
+    { code: "L4", title: "Signed", body: "Agreement and notarised POA executed. File goes to counsel and leaves the lead desk." },
   ],
 
   phases: [
-    { name: "Phase 0 · days 1–30", items: ["Verify entity, EIN, account", "Two counsel per state", "Contract set approved", "First 25 calls and 10 filings"] },
-    { name: "Phase 1 · days 31–90", items: ["Docket ingestion live in 6 counties", "Two paralegals on intake", "Mail waves at positive contribution", "Probate desk JV"] },
-    { name: "Phase 2 · months 4–9", items: ["Add NY with publication budget", "Condemnation and heirship desks", "Referral program at 25% of signings", "In-house counsel decision"] },
+    { name: "Week 1 · source", items: ["Pull the three verified county lists daily", "Add 100 records to the desk", "Kill duplicates and entity rows"] },
+    { name: "Week 2 · verify", items: ["Clerk calls on the top 40 by amount", "Lien search on every pass", "Mark dead and lien-eaten"] },
+    { name: "Week 3 · qualify", items: ["Spokeo trace on verified only", "Address and contact confirmed", "Score against L3"] },
+    { name: "Week 4 · sign", items: ["Letter on counsel letterhead", "Call within 48 hours", "Agreement and POA out"] },
   ],
 
   docs: [
