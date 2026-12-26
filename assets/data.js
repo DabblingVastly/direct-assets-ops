@@ -81,6 +81,8 @@ window.DA = {
     { st: "CA", name: "Alameda", rec: 18, open: 1923418 }, { st: "TX", name: "Bell", rec: 126, open: 1490325 },
     { st: "MI", name: "Muskegon", rec: 47, open: 1755275 }, { st: "TX", name: "Denton", rec: 21, open: 1296090 },
     { st: "MI", name: "Saginaw", rec: 108, open: 1537471 }, { st: "CA", name: "Sutter", rec: 12, open: 1598913 },
+    { st: "IN", name: "St. Joseph", rec: 242, open: 8016265 }, { st: "MD", name: "Montgomery", rec: 78, open: 5176926 },
+    { st: "IN", name: "Allen", rec: 251, open: 6084877 }, { st: "IN", name: "LaPorte", rec: 99, open: 4612158 },
   ],
 
   opportunities: [
