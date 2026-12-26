@@ -25,7 +25,7 @@
   store.load();
 
   const route = () => (location.hash.replace("#", "") || "overview");
-  const titles = { overview: "Overview", pipeline: "Pipeline", verification: "Verification", opportunities: "Opportunities", states: "State rules", playbook: "Playbook", docs: "Documents", panel: "Attorney panel", compliance: "Compliance" };
+  const titles = { overview: "Overview", pipeline: "Pipeline", verification: "Verification", nationwide: "Nationwide", opportunities: "Opportunities", states: "State rules", playbook: "Playbook", docs: "Documents", panel: "Attorney panel", compliance: "Compliance" };
 
   const live = () => store.data.prospects.filter((p) => !["Dead", "Hold", "Paid"].includes(p.status));
   const total = () => store.data.prospects.reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -174,6 +174,36 @@
             </div>
           </div>
           <p class="warn-note">If the money is gone, set Dead. If the lien eats it, decline. Never trace a record the clerk has not confirmed.</p>
+        </div>`;
+    },
+
+    nationwide() {
+      const c = window.DA.counties;
+      const total = c.reduce((s, x) => s + x.open, 0);
+      const worked = new Set(store.data.prospects.map((p) => p.county));
+      return `
+        <div class="stack">
+          <div class="spread">
+            <div><h1>Nationwide targets</h1><p class="lede" style="margin-top:6px">Top counties by open surplus on published lists. Record-level work is live in the four counties already loaded; the rest are the expansion map.</p></div>
+            <span class="pill hot">${money(total)} tracked</span>
+          </div>
+          <div class="table-wrap"><table>
+            <thead><tr><th></th><th>County</th><th>State</th><th>Open records</th><th>Open surplus</th><th>Desk</th></tr></thead>
+            <tbody>${c.map((x) => `
+              <tr>
+                <td><span class="pill ${x.open > 8000000 ? "a" : x.open > 3000000 ? "b" : "c"}">${x.open > 8000000 ? "T1" : x.open > 3000000 ? "T2" : "T3"}</span></td>
+                <td><strong>${esc(x.name)}</strong></td>
+                <td class="muted">${esc(x.st)}</td>
+                <td class="num">${x.rec.toLocaleString()}</td>
+                <td class="num">${money(x.open)}</td>
+                <td>${worked.has(x.name) ? '<span class="pill a">live</span>' : '<span class="pill c">queued</span>'}</td>
+              </tr>`).join("")}</tbody>
+          </table></div>
+          <p class="warn-note">County totals are the whole open list, not just 2025–26 sales. Tier 1 means $8M+ open — pull the list before travelling there.</p>
+          <div class="card pad">
+            <h3>Expansion order</h3>
+            <p class="tiny" style="margin-top:8px">Live now: Cuyahoga, Montgomery OH, Allegheny, Berks — 505 records, ${money(7986582)} face, 2024–26 sales. Next: Luzerne and Lehigh (PA lists live), Franklin and Hamilton (OH clerks), then Marion IN and Maricopa AZ. California is 1-year claim windows — pull Riverside and San Diego first.</p>
+          </div>
         </div>`;
     },
 
