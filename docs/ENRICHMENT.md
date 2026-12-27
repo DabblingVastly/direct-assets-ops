@@ -1,7 +1,8 @@
 # Enrichment: provider decision and trace tooling
 
-Status: decided. EnformionGO API is the working path; Spokeo Business is a quote to
-request in parallel; consumer Spokeo browser tracing is now a stopgap, not the plan.
+Status: decided. The consumer Spokeo session, driven through the browser, is the engine.
+County appraisal is the join in front of it: parcel or case → situs address → Spokeo
+reverse address. EnformionGO stays wired as an API fallback and a price benchmark.
 
 Researched 2026-12-27 against each vendor's own pages. Prices move — re-read them
 before signing anything.
@@ -84,77 +85,93 @@ Also assessed and set aside:
 
 ## 4. Recommendation
 
-**Run EnformionGO.** At $0.25 per match with misses free and 100 free matches a month,
-the entire 536-row backlog costs roughly **$25–$35 net** — inside the free tier for
-most months. It is self-serve, needs no signature, and its `Address/Id` endpoint takes
-the property address directly, which matches how the list is actually shaped.
+**Browser on the consumer session, with the county appraisal in front.** It is free at
+the margin, and the operator is better than any API at the judgement that matters here:
+picking the right parcel and the right person.
 
-**Request a Spokeo Business quote this week, in parallel.** Not to switch today —
-because the quote is free, it takes a week to arrive, and the answer tells us whether
-the $188 path is a placeholder or the destination. Ask for the API rate at 1,000/month
-and 10,000/month, and ask what credentialing they want for surplus recovery.
+The chain, per row:
 
-**Keep consumer Spokeo as the tiebreaker, not the engine.** The ~55 remaining lookups
-go to the handful of records where Enformion returns nothing or something ambiguous.
-The browser driver is built for exactly that.
+1. Street address already in the row → straight to Spokeo reverse address.
+2. No address, but a parcel id or case number → county appraisal / recorder for the
+   situs address and legal description → back to Spokeo reverse address.
+3. No parcel or case → check the caption for an owner, then the clerk docket.
+4. Only after all of that does a row count as untraceable.
 
-**Sequence:**
+`tools/county_resolve.mjs` is step 2. Sources are configured per county, disclaimer
+gates are handled, and anything it cannot parse comes back as `form_only` with the tab
+left open so a human finishes it in seconds instead of starting cold.
 
-1. Resolve addresses for the 427 blocked rows (VPN work, county GIS/treasurer lookups).
-2. As addresses land, trace the PA/GA fragment now, then Ohio.
-3. Grade every result. Apply only A/B.
-4. At 2,000+ live lookups a month, compare an Enformion volume quote against the
-   Spokeo Business API quote and pick on cost per *reachable contact*.
+**EnformionGO stays wired** as the API fallback and the price benchmark: $0.25 a match,
+misses free. Use it when the browser session is rate-limited or a batch has to run
+unattended. **Spokeo Business is still worth one quote request** to price a migration
+later, but nothing blocks on it.
 
-Match-rate expectations, so nothing gets oversold: 70–85% phone hit on a blended file
-is the realistic band; 45–65% is what survives a Do-Not-Call scrub. The manual 38 came
-in high because a human was judging each record. Expect the automated first pass to
-grade lower and to need review.
+Match-rate expectations: 70–85% phone hit on a blended file, 45–65% after a Do-Not-Call
+scrub. The manual 38 came in high because a human judged each record; expect the first
+pass over a cold row to need review.
+
+## 5. Order of work
+
+1. `--resolve` the 427 parcel/case rows. Cheapest first: Luzerne and Montgomery PA are
+   parcel-keyed and resolve in one hop.
+2. Trace each resolved address immediately while the county page is still on screen.
+3. Grade every result, apply A/B only.
+4. Re-run the remainder monthly; county addresses change and cases get dismissed.
+
+**VPN note.** The US VPN is a browser extension, so only Chrome is tunnelled — `curl`
+still exits on the Lagos IP. Do not benchmark reachability from the shell. The debug
+profile carries VeePN and VPNLY for that reason; confirm `ipinfo.io/json` reads US in
+Chrome before a county run.
 
 ## 5. What was built
 
 ```bash
 python3 tools/enrich.py --estimate                     # cost model + blocked split
-python3 tools/enrich.py --limit 25 --dry-run           # inspect the queue
-python3 tools/enrich.py --provider enformion --limit 25
-python3 tools/enrich.py --provider spokeo --limit 5    # stopgap, uses the open Chrome
+python3 tools/enrich.py --resolve --limit 25           # county lookup: parcel/case/owner -> address
+python3 tools/enrich.py --resolve --pause              # same, tabs left open to finish by hand
+python3 tools/enrich.py --limit 25 --dry-run           # inspect the trace queue
+python3 tools/enrich.py --limit 25                     # trace in the browser (default)
 python3 tools/enrich.py --only 46-00-01687-63-4 --apply
 ```
 
+Two stages, both writing staging files before anything else moves:
+
+- `--resolve` → `data/address-staging.csv`. Parcel first, else owner name, else case
+  number. Handles disclaimer gates, reads the results grid, and returns the parcel with
+  the address so the trace has a citation. Anything it can't parse comes back
+  `form_only` with the tab left open under `--pause`.
+- Trace → `data/trace-staging.csv`, then `--apply` merges.
+
 - Refuses to guess: a row is queued only with a person name *and* a street address.
-  Court captions are split to the owner, `ESTATE OF` and entity names are dropped.
-- **Nothing touches `leads-master.csv` until `--apply`**, which writes a timestamped
-  copy to `data/backups/` first, fills only blank fields, and only for grades A/B.
-- Everything else lands in `data/trace-staging.csv` with a grade, the reason, and the
-  raw evidence, plus a per-run summary appended to `docs/TRACE-RUN.md`.
-- Grade A requires the name to come back *and* the address to be echoed *and* a
-  connected phone under 24 months old. Address-only evidence caps at C.
-- `--max-spend` caps a run before the first call; misses are free, so the guard counts
-  only hits.
+  Captions are split to the owner; `ESTATE OF`, `JR`, entities and heir boilerplate are
+  stripped.
+- Ohio name order is per county — Cuyahoga is surname-first, Montgomery is first-name-first.
+  Getting this wrong is how a search lands on the wrong household.
+- **Nothing touches `leads-master.csv` until `--apply`**, which writes a timestamped copy
+  to `data/backups/` first, fills only blank fields, and only for grades A/B.
+- Grade A requires the name to come back *and* the address echoed *and* a connected phone
+  under 24 months old. Address-only evidence caps at C.
+- `--max-spend` caps a run before the first call; misses are free, so the guard counts hits.
 
-Credentials (Enformion only, in the shell, not committed):
-
-```bash
-export ENFORMION_AP_NAME=...      # from api.enformion.com → Keys
-export ENFORMION_AP_PASSWORD=...
-```
-
-Spokeo fallback needs Chrome open on the debugging port, logged in:
+Spokeo needs Chrome open on the debugging port, logged in, with the VPN on:
 
 ```bash
-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
-  --remote-debugging-port=9222 --user-data-dir="$HOME/.spokeo-chrome"
+export ENFORMION_AP_NAME=... ENFORMION_AP_PASSWORD=...   # only for the API fallback
 ```
 
 If a captcha appears the driver reports `status: captcha` and waits up to five minutes
-for a human solve, then continues. `SPOKEO_CAPTCHA_WAIT_MS` and `SPOKEO_THROTTLE_MS`
+for a human solve, then continues. `SPOKEO_CAPTCHA_WAIT_MS` / `SPOKEO_THROTTLE_MS`
 (default 4.5s between rows) tune it.
 
 ### Known limits
 
-- Ohio resolves to 0 traceable rows until addresses exist. That is the data, not a bug.
-- `--waterfall` costs up to 2 extra calls per miss; use it on high-value rows only.
+- **Owner search is a weak Ohio key.** After a tax sale the roll shows the buyer, so the
+  former owner is often absent. Where it hits, the address is good; where it misses, the
+  docket is the only route.
+- **Montgomery OH docket (pro.mcohio.org) sits behind reCAPTCHA** on a datacenter IP.
+  Cuyahoga's cpdocket currently fails at the tunnel. Run those with `--pause` and solve
+  by hand until the captcha path is scripted.
+- Luzerne and Montgomery PA are parcel-keyed and resolve cleanly — start there.
+- `--waterfall` costs up to 2 extra Enformion calls per miss; high-value rows only.
 - The Spokeo extractor reads rendered text, so a redesign lowers the match score rather
-  than crashing — `weak` results mean "look at this by hand", never "no match".
-- Enformion's per-endpoint cost appears only in its dashboard after key creation; confirm
-  `Contact/Enrich` and `Address/Id` both bill per match before running a large batch.
+  than crashing — `weak` means "look at this by hand", never "no match".

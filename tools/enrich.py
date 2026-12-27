@@ -37,8 +37,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CSV = ROOT.parent / "ventra-phase-0" / "leads-master.csv"
 STAGING = ROOT / "data" / "trace-staging.csv"
+ADDRESS_STAGING = ROOT / "data" / "address-staging.csv"
 REPORT = ROOT / "docs" / "TRACE-RUN.md"
 BACKUPS = ROOT / "data" / "backups"
+
+RUNNER = Path(__file__).with_name("county_resolve.mjs")
 
 COST_PER_MATCH = 0.25
 FREE_MATCHES_PER_MONTH = 100
@@ -60,6 +63,7 @@ PROPERTY_HINT = re.compile(r"(?:property|situs|addr(?:ess)?)\s*[=:]\s*([^|,]+)",
 CAPTION_SPLIT = re.compile(r"\s+vs\.?\s+", re.I)
 # Montgomery PA / Lancaster style parcel ids, e.g. 46-00-01687-63-4
 PARCEL = re.compile(r"\b\d{2}-\d{2}-\d{5}-\d{2}-\d\b")
+PARCEL_HINT = re.compile(r"parcel\s+([A-Z0-9][A-Z0-9 \-]{6,30})", re.I)
 NOISE_PREFIX = re.compile(r"^(estate of|unknown heirs of|heirs of|the estate of)\s+", re.I)
 SUFFIX = re.compile(r"\s+(jr|sr|ii|iii|iv)\.?$", re.I)
 
@@ -74,27 +78,62 @@ def needs_contact(row: dict) -> bool:
     return not row.get("phone", "").strip() and not row.get("email", "").strip()
 
 
-def person_name(row: dict) -> str:
-    """Return 'First Last' from a claimant field that may be a court caption."""
+# Cuyahoga lists surname first; Montgomery and the PA lists run first name first.
+SURNAME_FIRST = {"cuyahoga"}
+
+STOPWORDS = {
+    "the", "of", "and", "at", "law", "devisees", "legatees", "etc", "unk", "unknown",
+    "spouse", "if", "any", "name", "names", "doe", "does", "s", "a", "an", "or",
+    "administrator", "executor", "successor", "trustee", "heirs", "heir", "estate",
+    "beneficiaries", "fiduciary", "legatee", "devisee", "real", "property",
+}
+SUFFIX_WORDS = {"jr", "sr", "ii", "iii", "iv", "v"}
+ENTITY = re.compile(r"\b(LLC|INC|LTD|CORP|CORPORATION|COMPANY|HOLDINGS|PROPERTIES|"
+                    r"INVESTMENTS|GROUP|DEVELOPMENT|BUILDERS|BANK|HUD|TREASURER|"
+                    r"REALTY|RENTALS|SOLUTIONS|SERVICES)\b", re.I)
+
+
+def name_parts(row: dict) -> tuple[str, str]:
+    """Split a claimant into (first, last), honouring each county's convention."""
     raw = (row.get("claimant") or "").strip()
     if CAPTION_SPLIT.search(raw):
-        raw = CAPTION_SPLIT.split(raw)[-1]  # owner is the surplus party, not the bank
-    raw = NOISE_PREFIX.sub("", raw)
-    raw = SUFFIX.sub("", raw)
-    raw = re.sub(r"[—–-]\s*(estate|deceased)\s*$", "", raw, flags=re.I).strip(" ,.")
+        raw = CAPTION_SPLIT.split(raw)[-1]  # the owner is the surplus party, not the bank
+    if ENTITY.search(raw) and not raw.upper().startswith(("ESTATE", "UNKNOWN", "UNK", "THE UNK")):
+        return "", ""
+
     if "," in raw:  # "Last, First M."
         last, _, first = raw.partition(",")
-        raw = f"{first.strip()} {last.strip()}"
-    elif raw.isupper():  # clerk lists run "LAST FIRST MIDDLE"
-        parts = raw.split()
-        if len(parts) >= 2:
-            raw = f"{parts[1]} {parts[0]} {' '.join(parts[2:])}".strip()
-    raw = re.sub(r"\s+", " ", raw).strip()
-    if not raw or any(t in raw.upper() for t in ("LLC", "INC", "TREASURER", "BANK", "HUD")):
-        return ""
-    if len(raw.split()) < 2:
-        return ""
-    return raw.title()
+        return first.strip().title(), last.strip().title()
+
+    raw = re.sub(r"[—–-]\s*(estate|deceased)\s*$", "", raw, flags=re.I)
+    raw = re.sub(r"[.,]", " ", raw)
+    parts = [p for p in raw.split() if p]
+    parts = [p for p in parts if p.lower() not in STOPWORDS and p.lower() not in SUFFIX_WORDS]
+    parts = [p for p in parts if len(p) > 1 and p.isalpha()]
+    if not parts:
+        return "", ""
+    if len(parts) == 1:
+        return parts[0].title(), ""
+
+    if row.get("county", "").strip().lower() in SURNAME_FIRST:
+        # "UNKNOWN HEIRS OF FIRST LAST" is written first-name-first despite the county.
+        if re.match(r"^unk", (row.get("claimant") or ""), re.I) and len(parts) >= 2:
+            return parts[0].title(), parts[1].title()
+        return parts[1].title(), parts[0].title()
+    if len(parts) >= 3 and len(parts[1]) <= 2:  # "FIRST M LAST"
+        return parts[0].title(), parts[2].title()
+    return parts[0].title(), parts[1].title()
+
+
+def person_name(row: dict) -> str:
+    first, last = name_parts(row)
+    return f"{first} {last}".strip() if first and last else ""
+
+
+def owner_search(row: dict) -> str:
+    """County portals want 'Surname Given' regardless of list order."""
+    first, last = name_parts(row)
+    return f"{last.upper()} {first.upper()}".strip()
 
 
 def resolve_address(row: dict) -> str:
@@ -107,6 +146,15 @@ def resolve_address(row: dict) -> str:
 
 
 CITY_ST = re.compile(r"([A-Za-z .'-]{3,30}),\s*([A-Z]{2})\b")
+
+
+def parcel_of(row: dict) -> str:
+    blob = " | ".join(row.get(c, "") for c in ("parcel", "note", "case_or_address"))
+    m = PARCEL.search(blob)
+    if m:
+        return m.group(0)
+    m = PARCEL_HINT.search(blob)
+    return m.group(1).strip(" ,.") if m else ""
 
 
 def city_state(row: dict) -> str:
@@ -299,6 +347,70 @@ def flatten_spokeo(rec: dict) -> dict:
 
 # ------------------------------------------------------------------------ apply
 
+def load_resolved() -> dict[str, dict]:
+    if not ADDRESS_STAGING.exists():
+        return {}
+    with ADDRESS_STAGING.open() as fh:
+        return {r["key"]: r for r in csv.DictReader(fh) if r.get("address", "").strip()}
+
+
+def resolve_addresses(rows: list[dict], limit: int, pause: bool) -> int:
+    """Parcel or case -> situs address, via the county's own appraisal site."""
+    out = load_resolved()
+    queue = []
+    for row in rows:
+        key = row_key(row)
+        if key in out or not needs_contact(row) or resolve_address(row):
+            continue
+        parcel, case = parcel_of(row), row.get("case", "").strip()
+        owner = owner_search(row)
+        if not parcel and not case and not owner:
+            continue
+        queue.append({"id": key, "county": row.get("county", ""), "state": row.get("state", ""),
+                      "parcel": parcel, "case": case, "owner": owner})
+    if limit:
+        queue = queue[:limit]
+    if not queue:
+        print("nothing to resolve — no parcel/case rows missing an address")
+        return 0
+
+    print(f"{len(queue)} rows queued for county lookup")
+    cmd = ["node", str(RUNNER)] + (["--pause"] if pause else [])
+    proc = subprocess.run(cmd, input=json.dumps(queue), text=True, capture_output=True,
+                          timeout=len(queue) * 75 + 120)
+    if proc.returncode != 0:
+        sys.exit(f"county resolver failed:\n{proc.stderr.strip()}")
+
+    fields = ["key", "county", "state", "parcel", "case", "owner", "status", "address", "city",
+              "owner_on_record", "legal", "source_url", "run_at"]
+    write_header = not ADDRESS_STAGING.exists()
+    ADDRESS_STAGING.parent.mkdir(parents=True, exist_ok=True)
+    counts: dict[str, int] = {}
+    now = datetime.now().isoformat(timespec="seconds")
+    with ADDRESS_STAGING.open("a", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, extrasaction="ignore")
+        if write_header:
+            w.writeheader()
+        for line in proc.stdout.splitlines():
+            line = line.strip()
+            if not line.startswith("{"):
+                continue
+            rec = json.loads(line)
+            counts[rec.get("status", "?")] = counts.get(rec.get("status", "?"), 0) + 1
+            w.writerow({**rec, "key": rec.get("id", ""), "run_at": now,
+                        "address": rec.get("address", ""), "legal": rec.get("legal", ""),
+                        "source_url": rec.get("source_url", "")})
+
+    done = counters_resolved(counts)
+    print("county lookup:", ", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "no output")
+    print(f"addresses staged: {done} · {ADDRESS_STAGING}")
+    return done
+
+
+def counters_resolved(counts: dict) -> int:
+    return counts.get("resolved", 0)
+
+
 def apply_staging(csv_path: Path) -> int:
     if not STAGING.exists():
         sys.exit("no staging file — run an enrichment pass first")
@@ -347,7 +459,10 @@ def apply_staging(csv_path: Path) -> int:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Enrich leads into staging, then optionally apply.")
     ap.add_argument("--file", type=Path, default=DEFAULT_CSV)
-    ap.add_argument("--provider", choices=["enformion", "spokeo"], default="enformion")
+    ap.add_argument("--provider", choices=["spokeo", "enformion"], default="spokeo")
+    ap.add_argument("--resolve", action="store_true",
+                    help="address a missing street via county appraisal (parcel or case) before tracing")
+    ap.add_argument("--pause", action="store_true", help="resolver: leave tabs open for a human")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--only", nargs="*", default=[], metavar="CASE")
     ap.add_argument("--max-spend", type=float, default=5.0)
@@ -364,24 +479,32 @@ def main() -> None:
     with args.file.open(newline="") as fh:
         rows = list(csv.DictReader(fh))
 
-    queue, skipped = [], {"has_contact": 0, "no_name": 0, "no_address": 0}
+    if args.resolve:
+        resolve_addresses(rows, args.limit, args.pause)
+
+    resolved = load_resolved()
+    queue, skipped = [], {"has_contact": 0, "no_name": 0, "no_address": 0, "resolvable": 0}
     for row in rows:
         if not needs_contact(row):
             skipped["has_contact"] += 1
             continue
         name = person_name(row)
-        addr = resolve_address(row)
+        hit = resolved.get(row_key(row), {})
+        addr = resolve_address(row) or hit.get("address", "").strip()
         if args.only and row.get("case") not in args.only:
             continue
         if not name:
             skipped["no_name"] += 1
             continue
         if not addr:
-            skipped["no_address"] += 1
+            if parcel_of(row) or owner_search(row):
+                skipped["resolvable"] += 1
+            else:
+                skipped["no_address"] += 1
             continue
         queue.append({
             "key": row_key(row), "claimant": name, "address": addr,
-            "city": re.sub(r",\s*", ", ", city_state(row)).strip(),
+            "city": re.sub(r",\s*", ", ", hit.get("city") or city_state(row)).strip(),
             "state": row.get("state", ""), "county": row.get("county", ""),
             "case": row.get("case", ""), "amount": row.get("amount", ""),
         })
@@ -395,8 +518,10 @@ def main() -> None:
             net = max(0, n * rate - FREE_MATCHES_PER_MONTH) * COST_PER_MATCH
             print(f"{para} @ {label} hit → ${gross:.2f} gross, ${net:.2f} after free tier")
         print(f"per 1,000 attempts: ${1000 * 0.75 * COST_PER_MATCH:,.0f}")
-        print(f"blocked: {skipped['no_address']} rows missing a property address, "
-              f"{skipped['no_name']} rows are entities/captions with no person name")
+        print(f"blocked: {skipped['no_address']} rows have no address and no parcel/case to "
+              f"resolve one from; {skipped['no_name']} rows are entities/heirs with no person name")
+        print(f"resolvable by county lookup: {skipped['resolvable']} rows (run with --resolve)")
+        print(f"attempts already addressed: {len(queue)}")
         return
 
     if not queue:
