@@ -126,6 +126,7 @@
             <input id="q" placeholder="Search name, case, county" />
             <select id="fState"><option value="">All states</option>${[...new Set(store.data.prospects.map((p) => p.state))].map((s) => `<option>${s}</option>`).join("")}</select>
             <select id="fStatus"><option value="">All statuses</option>${window.DA.statuses.map((s) => `<option>${s}</option>`).join("")}</select>
+            <label class="tiny" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fLive" checked> living only</label>
             <button class="mini" id="exportBtn" type="button">Export JSON</button>
             <span class="tiny" id="countLine"></span>
           </div>
@@ -153,7 +154,7 @@
               const c = window.DA.clerks[k] || {};
               return `<tr>
                 <td><button class="mini ${p.verified ? "" : "primary"}" data-verify="${p.id}" type="button">${p.verified ? "✓" : "check"}</button></td>
-                <td><strong>${esc(p.claimant)}</strong></td>
+                <td><strong>${esc(p.claimant)}</strong>${p.live === "deceased" ? ' <span class="pill no">dec.</span>' : ""}</td>
                 <td class="tiny">${esc(p.address || "—")}<div class="dim">${esc(p.city || "")}</div></td>
                 <td class="mono tiny">${esc(p.caseNo)}</td>
                 <td class="num">${money(p.amount)}</td>
@@ -359,6 +360,8 @@
     const s = $("#fStatus")?.value || "";
     return store.data.prospects.filter((p) => {
       const hay = `${p.claimant} ${p.caseNo} ${p.county} ${p.address || ""} ${p.city || ""} ${p.note}`.toLowerCase();
+      const onlyLive = $("#fLive")?.checked;
+      if (onlyLive && p.live === "deceased") return false;
       return (!q || hay.includes(q)) && (!st || p.state === st) && (!s || p.status === s);
     });
   }
@@ -370,7 +373,7 @@
     $("#rows").innerHTML = list.map((p, i) => `
       <tr>
         <td class="dim num">${i + 1}</td>
-        <td><strong>${esc(p.claimant)}</strong><div class="tiny dim">${p.phone ? esc(p.phone) : "no phone"}</div></td>
+        <td><strong>${esc(p.claimant)}</strong>${p.live === "deceased" ? ' <span class="pill no">dec.</span>' : ""}<div class="tiny dim">${p.phone ? esc(p.phone) : "no phone"}</div></td>
         <td class="tiny">${esc(p.address || "—")}<div class="dim">${esc(p.city || "")}</div></td>
         <td class="mono tiny">${esc(p.caseNo)}</td>
         <td class="num">${money(p.amount)}</td>
@@ -395,7 +398,7 @@
   }
 
   function wirePipeline() {
-    ["q", "fState", "fStatus"].forEach((id) => $("#" + id).addEventListener("input", drawRows));
+    ["q", "fState", "fStatus", "fLive"].forEach((id) => $("#" + id).addEventListener("input", drawRows));
     $("#addBtn").addEventListener("click", () => $("#modal").hidden = false);
     $("#exportBtn").addEventListener("click", () => {
       const blob = new Blob([JSON.stringify(store.data, null, 2)], { type: "application/json" });
