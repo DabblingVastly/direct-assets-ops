@@ -91,6 +91,10 @@
           <div class="section-head"><h2>Pipeline by county</h2><span class="tiny">Face value, not net of liens</span></div>
           ${countyBars()}
 
+          <div class="row">
+            <a class="mini" href="data/direct-assets-living.csv" download style="border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px">⬇ Living call list (CSV)</a>
+            <a class="mini" href="data/direct-assets-complete.csv" download style="border:1px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px">⬇ Full list (CSV)</a>
+          </div>
           <div class="section-head"><h2>Next actions</h2><span class="tiny">Lead ladder, ordered</span></div>
           ${nextActions()}
 
@@ -128,6 +132,8 @@
             <select id="fStatus"><option value="">All statuses</option>${window.DA.statuses.map((s) => `<option>${s}</option>`).join("")}</select>
             <label class="tiny" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fLive" checked> living only</label>
             <button class="mini" id="exportBtn" type="button">Export JSON</button>
+            <a class="mini" href="data/direct-assets-living.csv" download style="border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:11.5px">CSV · living</a>
+            <a class="mini" href="data/direct-assets-complete.csv" download style="border:1px solid var(--line);border-radius:7px;padding:4px 8px;font-size:11.5px">CSV · all</a>
             <span class="tiny" id="countLine"></span>
           </div>
           <div class="table-wrap"><table>
@@ -268,6 +274,11 @@
       return `
         <div class="stack">
           <div><h1>Documents</h1><p class="lede" style="margin-top:6px">The phase pack. Opens in place; originals live in the project folder.</p></div>
+          <div class="card pad">
+            <h3>Data exports</h3>
+            <a class="doc-link" href="data/direct-assets-living.csv" download><span>Living clients — CSV</span><span class="dim">download</span></a>
+            <a class="doc-link" href="data/direct-assets-complete.csv" download><span>Complete lead list — CSV</span><span class="dim">download</span></a>
+          </div>
           <div class="card pad">
             ${window.DA.docs.map((d) => `<a class="doc-link" href="docs/${encodeURIComponent(d.file)}" data-doc="${esc(d.file)}"><span>${esc(d.name)}</span><span class="dim">open</span></a>`).join("")}
           </div>
