@@ -185,6 +185,7 @@ window.DA = {
     { name: "10 — County source sheet", file: "10-county-source-sheet.md" },
     { name: "11 — Week 1 call sheet", file: "11-week1-call-sheet.md" },
     { name: "PROOF DOSSIER — living clients", file: "PROOF-DOSSIER.md" },
+    { name: "DOCKET RECHECK — pending VPN", file: "DOCKET-RECHECK.md" },
   ],
 
   panel: [
