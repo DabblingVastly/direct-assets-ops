@@ -96,3 +96,19 @@ Legend — **A** = address on the county list matches the Spokeo record exactly.
 - **Michelle Watts**, Berks, $56,502 — no Spokeo match under the name; Walnut St owner of record is now a bulk buyer. Needs parcel history.
 - **Ankur Dhawan**, Cuyahoga, $140,234 — condo unit not resolved; only a 2022-sold Belvoir address.
 - **Joy Bell**, Berks — street-only address, not yet run.
+
+---
+
+# Batch 4 — DeKalb additions (2026-12-27)
+Address-first evidence unavailable on unit-heavy DeKalb pages; these are name-first, graded **B/C**. County reference: DeKalb TC excess funds list 11/10/26.
+
+- **Graham Hay**, 53 — 1237 Wylie St SE. Current address equals the property. (727) 692-4231. **A**
+- **Beatrice Andrews**, 71 — 1201 Fairington Ridge Cir. Now 6632 Housworth Ln. (404) 573-8043, blkfire121@gmail.com. **B**
+- **Boyd Brooks**, 68 — 8 B Quail Run. Now 454 Midway Pt, Ellenwood. (404) 376-5178, boydpbrooks@gmail.com. **B**
+- **Nathan Smith**, 53 — 3068 Parc Lorraine. Now 2377 Ticonic Rd. (402) 305-5916, ndo842@yahoo.com. **B**
+- **Brett Mullings** — 131 Tiburon Ct. Now 631 Conisburgh Ct. (678) 927-4101, terrymullings@yahoo.com. **B**
+- **Eddie Stokes** — 6974 Maddox Rd. Now 1954 Bader Ave SW. (678) 923-5869, gypsystokes@gmail.com. **B**
+- **Monica Bowman** — 5175 Selene Dr. Deceased; monicabowman@gmail.com. **B**
+
+## Still unresolved
+Maxime Papillon, Alice Watkins, George Whitaker, Tommie Abbott, Mary Matthews — no Spokeo match under name+city.
