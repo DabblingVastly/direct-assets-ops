@@ -112,3 +112,19 @@ Address-first evidence unavailable on unit-heavy DeKalb pages; these are name-fi
 
 ## Still unresolved
 Maxime Papillon, Alice Watkins, George Whitaker, Tommie Abbott, Mary Matthews — no Spokeo match under name+city.
+
+---
+
+# Distribution check — 2026-12-27
+
+Live court dockets are unreachable from this network (PA UJS, Cuyahoga cpdocket, Montgomery OH PRO all refuse). Substitute used: each county's own distribution record, plus the court order date where published.
+
+| Risk | Count | Meaning |
+|---|---|---|
+| High (>90 days since list) | 0 | none |
+| Medium (46–90) | 10 | DeKalb list is 47 days old — recheck before mail |
+| Low (<45) | 8 | Berks list 18 days old |
+
+**DeKalb carries the only staleness risk.** Its list was refreshed 11/10/2026 and ten living files sit on it. Recheck DeKalb clerk on or before 2027-01-10. Berks recheck by 2027-01-08. Montgomery PA orders were confirmed 8/14/2026 on a 9/4 list — oldest confirmed money, still inside 120 days.
+
+Per-record file: `distribution-check.csv`.
